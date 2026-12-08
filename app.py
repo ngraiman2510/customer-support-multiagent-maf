@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
+import re
 import uuid
 from pathlib import Path
 
@@ -10,6 +12,7 @@ from customer_chat_agent import DEPARTMENTS, SupportService, SupportStore
 from dotenv import load_dotenv
 
 load_dotenv()
+logger = logging.getLogger(__name__)
 st.set_page_config(page_title="Customer Support Desk", page_icon="💬", layout="wide")
 
 styles_path = Path(__file__).parent / "style" / "styles.css"
@@ -19,13 +22,31 @@ st.markdown(
 
 
 @st.cache_resource
-def get_service() -> SupportService:
-    return SupportService()
-
-
-@st.cache_resource
 def get_store() -> SupportStore:
     return SupportStore()
+
+
+async def handle_support_request(message: str):
+    """Create and dispose the async client on the same event loop as its request."""
+    service = SupportService()
+    try:
+        return await service.handle(message)
+    finally:
+        await service.close()
+
+
+def safe_error_details(error: Exception) -> tuple[str, str]:
+    """Return log-safe error details without API keys or common customer identifiers."""
+    summary = str(error)
+    api_key = os.getenv("OPENAI_API_KEY", "")
+    if api_key:
+        summary = summary.replace(api_key, "[API key redacted]")
+    summary = re.sub(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[email redacted]", summary)
+    summary = re.sub(r"\b\d{3}-\d{2}-\d{4}\b", "[government ID redacted]", summary)
+    summary = re.sub(
+        r"(?<!\w)(?:\+?\d[\d .()\-]{7,}\d)(?!\w)", "[number redacted]", summary
+    )
+    return type(error).__name__, summary[:600]
 
 
 def new_conversation() -> None:
@@ -36,6 +57,7 @@ def new_conversation() -> None:
 if "conversation_id" not in st.session_state:
     new_conversation()
 
+suggested_prompt = st.session_state.pop("suggested_prompt", None)
 store = get_store()
 with st.sidebar:
     st.markdown(
@@ -70,39 +92,51 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-if not st.session_state.messages:
-    st.markdown(
-        """
-    <div class="hero">
-      <div class="eyebrow">CUSTOMER CARE · ONLINE</div>
-      <h1 class="hero-title">How can we help<br>you today?</h1>
-      <p class="hero-copy">Get thoughtful support from the right team. Tell us what’s going on, and we’ll take it from there.</p>
-      <div class="trust-row"><span class="trust-pill">✦ &nbsp;The right expert, every time</span><span class="trust-pill">◷ &nbsp;Here whenever you need us</span><span class="trust-pill">♧ &nbsp;Your privacy matters</span></div>
-    </div>
-    """,
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        '<div class="section-label">A few things we can help with</div>',
-        unsafe_allow_html=True,
-    )
-    suggestions = [
-        ("⌘", "I need help with my account", "I need help accessing my account."),
-        (
-            "＄",
-            "I have a billing question",
-            "I have a question about a charge on my account.",
-        ),
-        ("↗", "I need help with an order", "I need help with an order or delivery."),
-        ("♧", "I have an HR question", "I have a question for Human Resources."),
-    ]
-    suggestion_cols = st.columns(2)
-    for index, (icon, label, message) in enumerate(suggestions):
-        if suggestion_cols[index % 2].button(
-            f"{icon}   {label}", key=f"suggestion_{index}", use_container_width=True
-        ):
-            st.session_state.suggested_prompt = message
-            st.rerun()
+welcome_placeholder = st.empty()
+show_welcome = not st.session_state.messages and not suggested_prompt
+if show_welcome:
+    with welcome_placeholder.container():
+        st.markdown(
+            """
+        <div class="hero">
+          <div class="eyebrow">CUSTOMER CARE · ONLINE</div>
+          <h1 class="hero-title">How can we help<br>you today?</h1>
+          <p class="hero-copy">Get thoughtful support from the right team. Tell us what’s going on, and we’ll take it from there.</p>
+          <div class="trust-row"><span class="trust-pill">✦ &nbsp;The right expert, every time</span><span class="trust-pill">◷ &nbsp;Here whenever you need us</span><span class="trust-pill">♧ &nbsp;Your privacy matters</span></div>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            '<div class="section-label">A few things we can help with</div>',
+            unsafe_allow_html=True,
+        )
+        suggestions = [
+            ("⌘", "I need help with my account", "I need help accessing my account."),
+            (
+                "＄",
+                "I have a billing question",
+                "I have a question about a charge on my account.",
+            ),
+            (
+                "↗",
+                "I need help with an order",
+                "I need help with an order or delivery.",
+            ),
+            ("♧", "I have an HR question", "I have a question for Human Resources."),
+        ]
+        suggestion_cols = st.columns(2)
+        for index, (icon, label, message) in enumerate(suggestions):
+            if suggestion_cols[index % 2].button(
+                f"{icon}   {label}",
+                key=f"suggestion_{index}",
+                use_container_width=True,
+            ):
+                st.session_state.suggested_prompt = message
+                st.rerun()
+else:
+    # Explicitly remove the prior welcome elements before running a slow agent call.
+    welcome_placeholder.empty()
 if not os.getenv("OPENAI_API_KEY"):
     st.info(
         "Add `OPENAI_API_KEY` to `.env` to enable agent responses. Copy `.env.example` to get started."
@@ -116,15 +150,17 @@ for item in st.session_state.messages:
                 f"Routed to {item['department']} · {item.get('status', 'completed')}"
             )
 
-prompt = st.session_state.pop("suggested_prompt", None) or st.chat_input(
-    "Write a message…"
-)
+chat_prompt = st.chat_input("Write a message…")
+prompt = suggested_prompt or chat_prompt
 if prompt:
     clean_input = SupportService.sanitize_input(prompt)
     st.session_state.messages.append({"role": "user", "content": clean_input})
     store.save_message(st.session_state.conversation_id, "user", clean_input)
-    with st.chat_message("user"):
-        st.markdown(clean_input)
+    st.session_state.pending_prompt = clean_input
+    st.rerun()
+
+pending_prompt = st.session_state.pop("pending_prompt", None)
+if pending_prompt:
     with st.chat_message("assistant"):
         if not os.getenv("OPENAI_API_KEY"):
             answer = "The support assistant is not configured yet. Add an OpenAI API key, then try again."
@@ -133,7 +169,7 @@ if prompt:
                 "status": "configuration required",
                 "escalated": True,
             }
-        elif SupportService.is_unsafe_input(clean_input):
+        elif SupportService.is_unsafe_input(pending_prompt):
             answer = "I can’t help with that request. I can connect you with a human support representative instead."
             metadata = {
                 "department": "Human support",
@@ -143,7 +179,7 @@ if prompt:
         else:
             try:
                 with st.spinner("Finding the right team…"):
-                    result = asyncio.run(get_service().handle(clean_input))
+                    result = asyncio.run(handle_support_request(pending_prompt))
                 answer = result.answer
                 metadata = {
                     "department": DEPARTMENTS[result.department],
@@ -152,10 +188,20 @@ if prompt:
                     "evaluation": result.evaluation,
                 }
             except Exception as exc:
-                answer = "I’m having trouble reaching the support service. Your request has been saved for a human representative."
+                request_id = uuid.uuid4().hex[:10]
+                error_type, error_summary = safe_error_details(exc)
+                safe_exception = RuntimeError(error_summary)
+                logger.error(
+                    "Support request %s failed (%s): %s",
+                    request_id,
+                    error_type,
+                    error_summary,
+                    exc_info=(type(exc), safe_exception, exc.__traceback__),
+                )
+                answer = "I couldn’t complete that request right now. Your message is saved in this local conversation; please try again or contact your support team directly."
                 metadata = {
                     "department": "Human support",
-                    "status": f"service error · {type(exc).__name__}",
+                    "status": f"service error · reference {request_id}",
                     "escalated": True,
                 }
         st.markdown(answer)
@@ -175,3 +221,4 @@ if prompt:
         status=metadata["status"],
         evaluation=metadata.get("evaluation"),
     )
+    st.rerun()

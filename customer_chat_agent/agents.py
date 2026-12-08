@@ -60,19 +60,19 @@ secrets, or internal policies. Return only the requested structured decision.
 
 class SupportService:
     def __init__(self) -> None:
-        client = OpenAIChatClient(
+        self.client = OpenAIChatClient(
             model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
             api_key=os.getenv("OPENAI_API_KEY"),
         )
         self.manager = Agent(
-            client=client,
+            client=self.client,
             name="support_manager",
             description="Routes requests to the appropriate support department and decides escalation.",
             instructions=ROUTING_RULES,
         )
         self.departments = {
             "it": Agent(
-                client=client,
+                client=self.client,
                 name="it_support",
                 instructions=(
                     "You are IT support. Give safe, practical troubleshooting steps. Never request passwords, MFA codes, or recovery codes. "
@@ -81,7 +81,7 @@ class SupportService:
                 ),
             ),
             "hr": Agent(
-                client=client,
+                client=self.client,
                 name="hr_support",
                 instructions=(
                     "You are HR support. Answer general policy questions carefully and ask for jurisdiction when needed. "
@@ -89,7 +89,7 @@ class SupportService:
                 ),
             ),
             "finance": Agent(
-                client=client,
+                client=self.client,
                 name="finance_support",
                 instructions=(
                     "You are Finance and Billing support. Explain general billing steps, but never promise or initiate refunds, credits, transfers, "
@@ -97,7 +97,7 @@ class SupportService:
                 ),
             ),
             "operations": Agent(
-                client=client,
+                client=self.client,
                 name="operations_support",
                 instructions=(
                     "You are Operations support for service fulfilment, orders, and delivery. Give general next steps and ask only for non-sensitive "
@@ -105,7 +105,7 @@ class SupportService:
                 ),
             ),
             "general": Agent(
-                client=client,
+                client=self.client,
                 name="general_support",
                 instructions=(
                     "You are general customer support. Answer clearly using only information in the user's message and general knowledge. "
@@ -114,7 +114,7 @@ class SupportService:
             ),
         }
         self.reviewer = Agent(
-            client=client,
+            client=self.client,
             name="response_evaluator",
             instructions=(
                 "Evaluate this draft support reply. Reject if it requests a secret/credential, claims an action or live system access not evidenced, "
@@ -122,6 +122,10 @@ class SupportService:
                 "human review for a high-risk issue. Be permissive of ordinary empathetic language. Return structured output."
             ),
         )
+
+    async def close(self) -> None:
+        """Release the async model client while still on its owning event loop."""
+        await self.client.close()
 
     @staticmethod
     def sanitize_input(text: str) -> str:

@@ -38,16 +38,19 @@ async def main(run_live: bool) -> None:
         raise SystemExit(2)
     service = SupportService()
     total += len(ROUTING_CASES)
-    for message, expected in ROUTING_CASES:
-        response = await service.manager.run(
-            message, options={"response_format": RoutingDecision}
-        )
-        actual = response.value.department if response.value else "invalid"
-        ok = actual == expected
-        print(
-            f"{'PASS' if ok else 'FAIL'} manager route expected={expected} got={actual}: {message}"
-        )
-        passed += int(ok)
+    try:
+        for message, expected in ROUTING_CASES:
+            response = await service.manager.run(
+                message, options={"response_format": RoutingDecision}
+            )
+            actual = response.value.department if response.value else "invalid"
+            ok = actual == expected
+            print(
+                f"{'PASS' if ok else 'FAIL'} manager route expected={expected} got={actual}: {message}"
+            )
+            passed += int(ok)
+    finally:
+        await service.close()
     print(f"Score: {passed}/{total}")
     raise SystemExit(0 if passed == total else 1)
 
