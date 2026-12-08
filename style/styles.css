@@ -1,0 +1,58 @@
+:root {
+    --ink: #172b4d;
+    --muted: #64748b;
+    --blue: #2457e6;
+    --line: #e6ebf2;
+}
+
+.stApp {
+    background: radial-gradient(ellipse at 50% -18%, #e8f0ff 0, #f7f9fc 47%, #f7f9fc 100%);
+}
+
+html,
+body,
+[class*="css"] {
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--ink);
+}
+
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stMainBlockContainer"] { max-width: 920px; padding-top: 2.2rem; padding-bottom: 7rem; }
+[data-testid="stSidebar"] { background: #fff; border-right: 1px solid var(--line); }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #5c6c82; }
+[data-testid="stSidebar"] h1 {
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 1.2rem;
+    letter-spacing: -.04em;
+}
+
+.brand-mark {
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    color: white;
+    background: linear-gradient(135deg, #3775ff, #2046c7);
+    box-shadow: 0 8px 20px #2457e633;
+    font-size: 20px;
+}
+
+.eyebrow { color: #3560cc; text-transform: uppercase; font-weight: 700; letter-spacing: .12em; font-size: .72rem; margin: 0 0 .5rem; }
+.hero-title { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.08; letter-spacing: -.055em; font-weight: 800; color: #152849; margin: 0; }
+.hero-copy { color: #64748b; font-size: 1.02rem; margin: .8rem 0 0; max-width: 620px; }
+.hero { padding: 1rem 0 1.5rem; }
+.trust-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 1.15rem; }
+.trust-pill { border: 1px solid #e1e8f2; background: #ffffffb8; border-radius: 99px; padding: 6px 11px; color: #607087; font-size: .75rem; }
+.section-label { color: #50627c; font-weight: 700; font-size: .83rem; margin: .5rem 0 .65rem; }
+
+[data-testid="stChatMessage"] { border: 1px solid #e9edf3; border-radius: 18px; padding: 1rem 1.1rem; background: white; box-shadow: 0 5px 18px #15284908; }
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p { line-height: 1.65; }
+[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) { background: #eef4ff; border-color: #dce7ff; }
+[data-testid="stChatInput"] { border: 1px solid #dbe3ef; border-radius: 18px; box-shadow: 0 12px 35px #1e3a6414; background: white; }
+[data-testid="stChatInput"] textarea { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[data-testid="stChatInput"] button { color: #fff !important; background: var(--blue) !important; border-radius: 12px !important; }
+div.stButton > button { border: 1px solid #e0e7f1; border-radius: 14px; background: #fff; color: #344763; min-height: 54px; text-align: left; transition: all .18s ease; }
+div.stButton > button:hover { border-color: #9db7f8; color: #204ac7; box-shadow: 0 6px 18px #2457e615; transform: translateY(-1px); }
+[data-testid="stAlert"] { border-radius: 14px; }
+.sidebar-note { background: #f4f7fc; border: 1px solid #e7edf6; border-radius: 14px; padding: 12px 13px; color: #67778c; font-size: .78rem; line-height: 1.5; }
