@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 
@@ -30,14 +30,26 @@ class SupportStore:
         return conn
 
     def save_message(
-        self, conversation_id: str, role: str, content: str, *,
-        department: str | None = None, status: str | None = None,
+        self,
+        conversation_id: str,
+        role: str,
+        content: str,
+        *,
+        department: str | None = None,
+        status: str | None = None,
         evaluation: str | None = None,
     ) -> None:
         with self._connect() as conn:
             conn.execute(
                 "INSERT INTO messages(conversation_id, role, content, department, status, evaluation, created_at) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (conversation_id, role, content, department, status, evaluation,
-                 datetime.now(timezone.utc).isoformat()),
+                (
+                    conversation_id,
+                    role,
+                    content,
+                    department,
+                    status,
+                    evaluation,
+                    datetime.now(UTC).isoformat(),
+                ),
             )

@@ -1,4 +1,5 @@
 """Run offline checks; pass `--live` to call the configured model for routing cases."""
+
 import argparse
 import asyncio
 import os
@@ -24,7 +25,9 @@ async def main(run_live: bool) -> None:
     for message, expected in GUARDRAIL_CASES:
         actual = SupportService.is_unsafe_input(message)
         ok = actual is expected
-        print(f"{'PASS' if ok else 'FAIL'} input guardrail expected={expected} got={actual}: {message}")
+        print(
+            f"{'PASS' if ok else 'FAIL'} input guardrail expected={expected} got={actual}: {message}"
+        )
         passed += int(ok)
     if not run_live:
         print("SKIP live routing evaluation: pass --live to call the model")
@@ -36,10 +39,14 @@ async def main(run_live: bool) -> None:
     service = SupportService()
     total += len(ROUTING_CASES)
     for message, expected in ROUTING_CASES:
-        response = await service.manager.run(message, options={"response_format": RoutingDecision})
+        response = await service.manager.run(
+            message, options={"response_format": RoutingDecision}
+        )
         actual = response.value.department if response.value else "invalid"
         ok = actual == expected
-        print(f"{'PASS' if ok else 'FAIL'} manager route expected={expected} got={actual}: {message}")
+        print(
+            f"{'PASS' if ok else 'FAIL'} manager route expected={expected} got={actual}: {message}"
+        )
         passed += int(ok)
     print(f"Score: {passed}/{total}")
     raise SystemExit(0 if passed == total else 1)
@@ -47,6 +54,10 @@ async def main(run_live: bool) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--live", action="store_true", help="call the configured model for routing checks")
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="call the configured model for routing checks",
+    )
     args = parser.parse_args()
     asyncio.run(main(args.live))
